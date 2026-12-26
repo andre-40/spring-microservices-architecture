@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <title>Arquitetura de Microsserviços</title>
+    <style>
+        :root {
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            color: #182a35;
+            background: #f4f7f8;
+            --muted: #61747f;
+            --line: #a4b4bd;
+            --green: #327354;
+            --blue: #346d91;
+            --border: #d9e2e7;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; }
+        main { max-width: 1120px; margin: 0 auto; padding: 56px 32px 40px; }
+        header { margin-bottom: 26px; }
+        h1 { font-size: clamp(1.8rem, 4vw, 2.55rem); line-height: 1.15; letter-spacing: -.045em; margin: 0; font-weight: 680; }
+        header p { margin: 9px 0 0; color: var(--muted); font-size: .92rem; }
+        .diagram { border: 1px dashed #8ab0c4; border-radius: 18px; background: #ffffff; padding: 24px 26px 27px; box-shadow: 0 8px 30px #203e5010; }
+        .docker-label { display: flex; align-items: center; gap: 7px; color: #346d91; font-size: .85rem; font-weight: 650; margin-bottom: 20px; }
+        .docker-symbol { display: inline-grid; grid-template-columns: repeat(3, 5px); grid-template-rows: repeat(2, 5px); gap: 2px; }
+        .docker-symbol i { background: #4386ad; border-radius: 1px; }
+        .docker-symbol i:first-child { visibility: hidden; }
+        .static-flow { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding-bottom: 24px; border-bottom: 1px solid #e9eef1; }
+        .static-flow .node { width: 245px; }
+        .static-source { min-width: 110px; color: var(--muted); font-size: .86rem; font-weight: 600; }
+        .static-source small { margin-top: 3px; display: block; font-size: .75rem; font-weight: 400; }
+        .static-arrow { display: flex; flex: 0 1 63px; align-items: center; }
+        .arrow-line { flex: 1; height: 1px; background: var(--line); }
+        .arrow-head { display: block; width: 7px; height: 7px; border-top: 1.5px solid var(--line); border-right: 1.5px solid var(--line); transform: rotate(45deg); margin-left: -6px; }
+        .node { position: relative; min-width: 0; background: white; border: 1px solid var(--border); border-radius: 11px; min-height: 96px; padding: 14px 15px; display: flex; align-items: center; gap: 12px; }
+        .node.web { border-color: #9fc4b0; background: #f6faf7; }
+        .node.service { border-color: #a5c7b5; background: #f7fbf8; }
+        .node.database { border-color: #abc5d8; background: #f6f9fc; }
+        .node.infra { background: #f8fafb; min-height: 83px; }
+        .node h2 { margin: 0 0 4px; font-size: 1rem; font-weight: 680; letter-spacing: -.025em; }
+        .node p { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.45; }
+        .glyph { flex: 0 0 37px; width: 37px; height: 37px; display: grid; place-items: center; background: #e4f1e8; color: var(--green); font-weight: 750; font-size: 14px; border-radius: 9px; letter-spacing: -.05em; }
+        .database .glyph { background: #e4edf6; color: var(--blue); }
+        .infra .glyph { background: #e9eef2; color: #546e7e; }
+        .topology { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr) 82px minmax(0, .95fr); align-items: center; }
+        .connection { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; min-width: 0; }
+        .connection .line { width: 100%; display: flex; align-items: center; }
+        .connection span { color: var(--muted); font-size: .69rem; font-weight: 600; text-align: center; white-space: nowrap; }
+        .bus { grid-column: 1 / 4; position: relative; height: 38px; display: grid; grid-template-columns: minmax(0,1fr) 92px minmax(0,1fr); }
+        .bus::before { content: ""; position: absolute; top: 22px; left: 18%; right: 18%; border-top: 1px dashed #a7b5bd; }
+        .bus i { width: 1px; border-left: 1px dashed #a7b5bd; height: 23px; justify-self: center; }
+        .bus i:last-child { grid-column: 3; }
+        .bus::after { content: ""; position: absolute; top: 22px; bottom: 0; left: 50%; border-left: 1px dashed #a7b5bd; }
+        .support { grid-column: 1 / 4; padding: 15px; border: 1px solid #dbe3e8; border-radius: 12px; background: #f8fafb; }
+        .support-title { margin: 0 0 11px; font-size: .75rem; font-weight: 650; color: var(--muted); }
+        .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+        .legend { display: flex; gap: 23px; flex-wrap: wrap; margin: 18px 2px 0; color: var(--muted); font-size: .76rem; }
+        .legend span { display: inline-flex; align-items: center; gap: 7px; }
+        .legend i { width: 22px; border-top: 1px solid var(--line); }
+        .legend i.dashed { border-top-style: dashed; }
+        @media (max-width: 850px) {
+            main { padding: 34px 20px; }
+            .diagram { padding: 20px 18px; }
+            .topology { grid-template-columns: minmax(0,1fr) 65px minmax(0,1fr) 54px minmax(0,.95fr); }
+            .node { flex-direction: column; align-items: flex-start; gap: 9px; padding: 13px; }
+            .static-flow .node { flex-direction: row; align-items: center; }
+            .node h2 { font-size: .91rem; }
+            .connection span { white-space: normal; }
+            .bus { grid-template-columns: minmax(0,1fr) 65px minmax(0,1fr); }
+        }
+        @media (max-width: 590px) {
+            main { padding: 28px 14px; }
+            .static-flow { gap: 10px; }
+            .static-source { min-width: 75px; }
+            .static-arrow { flex-basis: 25px; }
+            .static-flow .node { flex: 1; width: auto; }
+            .topology { display: flex; flex-direction: column; align-items: stretch; }
+            .node { flex-direction: row; align-items: center; min-height: 77px; }
+            .connection { height: 53px; gap: 5px; }
+            .connection .line { transform: rotate(90deg); width: 21px; }
+            .bus { display: none; }
+            .support { margin-top: 22px; }
+            .support-grid { grid-template-columns: 1fr; }
+            .legend { gap: 12px; }
+        }
+        .gateway-flow { display: grid; grid-template-columns: minmax(0,1fr) 92px minmax(0,1fr) 82px minmax(0,.95fr); align-items: center; }
+        .client-entry { grid-column: 1 / 4; text-align: center; color: var(--muted); font-size: .84rem; font-weight: 600; padding-bottom: 20px; position: relative; }
+        .client-entry small { display: block; font-size: .73rem; font-weight: 400; margin-top: 3px; }
+        .client-entry::after { content: ""; position: absolute; bottom: 0; left: 50%; height: 16px; border-left: 1px solid var(--line); }
+        .gateway-node { grid-column: 1 / 4; width: 100%; max-width: 100%; justify-self: stretch; }
+        .html-link { grid-column: 4; }
+        .html-node { grid-column: 5; }
+        .gateway-routes { grid-column: 1 / 4; display: grid; grid-template-columns: minmax(0,1fr) 92px minmax(0,1fr); height: 58px; position: relative; }
+        .gateway-routes::before { content: ""; position: absolute; top: 0; left: 50%; height: 15px; border-left: 1px solid var(--line); }
+        .route { position: relative; padding: 20px 0 0; display: flex; align-items: center; justify-content: center; }
+        .route span { background: white; color: var(--muted); padding: 2px 6px; font-size: .72rem; font-weight: 650; z-index: 1; }
+        .route::before { content: ""; position: absolute; top: 14px; bottom: 0; left: 50%; width: 1px; background: var(--line); }
+        .route::after { content: ""; position: absolute; top: 14px; height: 1px; background: var(--line); }
+        .order-route { grid-column: 1; }
+        .order-route::after { left: 50%; right: -46px; }
+        .product-route { grid-column: 3; }
+        .product-route::after { left: -46px; right: 50%; }
+        @media (max-width: 850px) {
+            .gateway-flow { grid-template-columns: minmax(0,1fr) 65px minmax(0,1fr) 54px minmax(0,.95fr); }
+            .gateway-routes { grid-template-columns: minmax(0,1fr) 65px minmax(0,1fr); }
+            .order-route::after { right: -32.5px; }
+            .product-route::after { left: -32.5px; }
+            .gateway-node { flex-direction: row; align-items: center; }
+        }
+        @media (max-width: 590px) {
+            .gateway-flow { display: flex; flex-direction: column; align-items: stretch; }
+            .gateway-node { max-width: none; }
+            .html-link { height: 53px; }
+            .gateway-routes { display: flex; place-content: center; gap: 12px; height: 48px; }
+            .gateway-routes::before, .route::before, .route::after { display: none; }
+            .route { padding: 0; }
+        }
+        .node.product-replicas { flex-direction: column; align-items: stretch; gap: 12px; }
+        .replica-heading { display: flex; align-items: center; gap: 10px; }
+        .replicas { display: grid; gap: 5px; }
+        .replicas span { padding: 6px 9px; border: 1px solid #bdd7c7; border-radius: 6px; background: white; color: var(--green); font-size: .73rem; font-weight: 650; }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <h1>Arquitetura de Microsserviços</h1>
+            <p>Java &middot; Spring Boot &middot; Spring Cloud &middot; Docker</p>
+        </header>
+
+        <section class="diagram" aria-label="Diagrama da arquitetura atual">
+            <div class="docker-label">
+                <span class="docker-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                Docker Compose
+            </div>
+            <div class="gateway-flow">
+                <div class="client-entry">Cliente HTTP / Navegador <small>localhost:8080</small></div>
+                <article class="node web gateway-node">
+                    <span class="glyph" aria-hidden="true">N</span>
+                    <div>
+                        <h2>NGINX</h2>
+                        <p>Web Server &middot; Reverse Proxy &middot; Load Balancer<br>Porta interna 80</p>
+                    </div>
+                </article>
+                <div class="connection html-link" aria-label="NGINX serve o arquivo index.html">
+                    <span>/</span>
+                    <div class="line" aria-hidden="true"><i class="arrow-line"></i><i class="arrow-head"></i></div>
+                </div>
+                <article class="node infra html-node">
+                    <span class="glyph" aria-hidden="true">HT</span>
+                    <div>
+                        <h2>index.html</h2>
+                        <p>Conte&uacute;do est&aacute;tico</p>
+                    </div>
+                </article>
+                <div class="gateway-routes" aria-label="NGINX encaminha as rotas orders e products">
+                    <div class="route order-route"><span>/orders</span></div>
+                    <div class="route product-route"><span>/products &middot; Round Robin</span></div>
+                </div>
+            </div>
+
+            <div class="topology">
+                <article class="node service">
+                    <span class="glyph" aria-hidden="true">S</span>
+                    <div>
+                        <h2>Order Service</h2>
+                        <p>Spring Boot<br>REST API :8082</p>
+                    </div>
+                </article>
+                <div class="connection" aria-label="Order Service chama Product Service via OpenFeign">
+                    <span>OpenFeign</span>
+                    <div class="line" aria-hidden="true"><i class="arrow-line"></i><i class="arrow-head"></i></div>
+                </div>
+                <article class="node service product-replicas">
+                    <div class="replica-heading">
+                        <span class="glyph" aria-hidden="true">S</span>
+                        <div>
+                            <h2>Product Service</h2>
+                            <p>Spring Boot &middot; REST :8081</p>
+                            <p>Escala alvo: 3 r&eacute;plicas</p>
+                        </div>
+                    </div>
+                    <div class="replicas" aria-label="Instancias previstas">
+                        <span>Inst&acirc;ncia 1</span>
+                        <span>Inst&acirc;ncia 2</span>
+                        <span>Inst&acirc;ncia 3</span>
+                    </div>
+                </article>
+                <div class="connection" aria-label="Product Service acessa o PostgreSQL via JDBC">
+                    <span>JPA / JDBC</span>
+                    <div class="line" aria-hidden="true"><i class="arrow-line"></i><i class="arrow-head"></i></div>
+                </div>
+                <article class="node database">
+                    <span class="glyph" aria-hidden="true">PG</span>
+                    <div>
+                        <h2>PostgreSQL</h2>
+                        <p>Catálogo de produtos<br>Rede privada :5432</p>
+                    </div>
+                </article>
+
+                <div class="bus" aria-hidden="true"><i></i><i></i></div>
+                <section class="support" aria-label="Infraestrutura compartilhada por Product e Order">
+                    <h2 class="support-title">Configuração e descoberta &middot; Product e Order</h2>
+                    <div class="support-grid">
+                        <article class="node infra">
+                            <span class="glyph" aria-hidden="true">C</span>
+                            <div>
+                                <h2>Config Server</h2>
+                                <p>Spring Cloud Config :8888<br>Repositório YAML</p>
+                            </div>
+                        </article>
+                        <article class="node infra">
+                            <span class="glyph" aria-hidden="true">E</span>
+                            <div>
+                                <h2>Discovery Server</h2>
+                                <p>Netflix Eureka :8761<br>Registro de serviços</p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </div>
+        </section>
+        <div class="legend" aria-label="Legenda do diagrama">
+            <span><i></i> Comunicação HTTP ou banco</span>
+            <span><i class="dashed"></i> Infraestrutura compartilhada</span>
+        </div>
+    </main>
+</body>
+</html>

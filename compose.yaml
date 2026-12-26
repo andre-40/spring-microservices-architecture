@@ -1,0 +1,105 @@
+name: microservices-study
+
+services:
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on:
+      product-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${NGINX_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+    networks:
+      - services
+
+  config-server:
+    build:
+      context: ./config-server
+    ports:
+      - "127.0.0.1:${CONFIG_HTTP_PORT:-8888}:8888"
+    volumes:
+      - ./config-repository:/config-repository:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8888/product-service/default > /dev/null && curl -fsS http://127.0.0.1:8888/order-service/default > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - services
+
+  discovery-server:
+    build:
+      context: ./discovery-server
+    ports:
+      - "127.0.0.1:${EUREKA_HTTP_PORT:-8761}:8761"
+    networks:
+      - services
+
+  product-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: product_db
+      POSTGRES_USER: product_app
+      POSTGRES_PASSWORD: ${PRODUCT_DB_PASSWORD:?Set PRODUCT_DB_PASSWORD}
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    networks:
+      - catalog-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U product_app -d product_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  product-service:
+    build:
+      context: ./product-service
+    environment:
+      PRODUCT_DB_USER: product_app
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Set PRODUCT_DB_PASSWORD}
+      CONFIG_SERVER_URL: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+      product-db:
+        condition: service_healthy
+    expose:
+      - "8081"
+    networks:
+      catalog-data:
+        interface_name: db0
+      services:
+        interface_name: svc0
+
+  order-service:
+    build:
+      context: ./order-service
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+      product-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${ORDER_HTTP_PORT:-8082}:8082"
+    networks:
+      - services
+
+networks:
+  catalog-data:
+    internal: true
+  services:
+
+volumes:
+  product-db-data:

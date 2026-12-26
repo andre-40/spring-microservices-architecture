@@ -1,0 +1,22 @@
+server:
+  port: 8082
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          product-service:
+            connectTimeout: 2000
+            readTimeout: 3000
+            dismiss404: false
+    loadbalancer:
+      # Eureka already caches the registry.
+      cache:
+        enabled: false
+
+eureka:
+  instance:
+    metadata-map:
+      # Allows checking a remote configuration change in the Eureka registry.
+      config-version: v2
