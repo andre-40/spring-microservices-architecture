@@ -1,11 +1,11 @@
 package com.estudo.orderservice.client;
 
 import com.estudo.orderservice.dto.ProductResponse;
+import com.estudo.orderservice.exception.ProductIntegrationException;
+import com.estudo.orderservice.exception.ProductIntegrationException.Reason;
 import feign.FeignException;
 import feign.RetryableException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class ProductClient {
@@ -19,20 +19,19 @@ public class ProductClient {
         try {
             ProductResponse response = feignClient.findById(id);
             if (response == null || response.id() != id || response.name() == null || response.price() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid product response");
+                throw new ProductIntegrationException(Reason.INVALID_RESPONSE, "Invalid product response", null);
             }
             return response;
         } catch (FeignException.NotFound ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: " + id, ex);
-        } catch (RetryableException ex) {
-            if (ex.status() < 0 || ex.status() == 503) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Product service unavailable", ex);
-            }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Product service request failed", ex);
+            throw new ProductIntegrationException(Reason.PRODUCT_NOT_FOUND, "Product not found: " + id, ex);
         } catch (FeignException.ServiceUnavailable ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Product service unavailable", ex);
+            throw new ProductIntegrationException(Reason.SERVICE_UNAVAILABLE, "Product service unavailable", ex);
+        } catch (RetryableException ex) {
+            Reason reason = ex.status() < 0 || ex.status() == 503
+                    ? Reason.SERVICE_UNAVAILABLE : Reason.REQUEST_FAILED;
+            throw new ProductIntegrationException(reason, "Product service communication failed", ex);
         } catch (FeignException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Product service request failed", ex);
+            throw new ProductIntegrationException(Reason.REQUEST_FAILED, "Product service request failed", ex);
         }
     }
 }

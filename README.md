@@ -215,6 +215,23 @@ docker compose down
 
 Default URLs: NGINX http://localhost:8080, Config Server http://localhost:8888, Eureka http://localhost:8761, Product http://localhost:8080/products, Order http://localhost:8082/orders/preview?productId=1. Do not use down --volumes for the development stack unless you deliberately want to delete its local data.
 
+## Lesson 07.1 - Fault boundaries and request validation
+
+Product and Order now use Jakarta Bean Validation for input parameters. Their API exception handlers return Problem Details with a stable error code and a list of field violations for invalid requests. Order translates OpenFeign integration failures into application exceptions before mapping them to HTTP responses.
+
+After rebuilding both business services in Docker and waiting for them to register with Eureka, verify:
+
+| Request | Expected HTTP status | Error code |
+| --- | --- | --- |
+| GET /products/1 | 200 | - |
+| GET /products/0 | 400 | VALIDATION_FAILED |
+| GET /products?page=-1&size=101 | 400 | VALIDATION_FAILED |
+| GET /products/999999 (if absent) | 404 | PRODUCT_NOT_FOUND |
+| GET /orders/preview?productId=0 | 400 | VALIDATION_FAILED |
+| GET /orders/preview (missing parameter) | 400 | VALIDATION_FAILED |
+| GET /orders/preview?productId=1 | 200 | - |
+
+Stop all Product replicas, allow the discovery registry to converge, and repeat the Order preview. Expect HTTP 503 with SERVICE_UNAVAILABLE. The independent GET /orders endpoint should still return 200. Restore the Product replicas and verify successful requests again. No resilience library has been added yet.
 ## Version management
 
 Spring Cloud BOM 2024.0.0 manages Config, Eureka, Feign and LoadBalancer for the current Spring Boot 3.4 generation. Upgrade to a supported compatible release train before publishing the final portfolio.
