@@ -22,7 +22,8 @@ public class ApiExceptionHandler {
     public ProblemDetail handleProductIntegration(ProductIntegrationException exception) {
         HttpStatus status = switch (exception.getReason()) {
             case PRODUCT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case SERVICE_UNAVAILABLE, CIRCUIT_OPEN -> HttpStatus.SERVICE_UNAVAILABLE;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case INVALID_RESPONSE, REQUEST_FAILED -> HttpStatus.BAD_GATEWAY;
         };
 

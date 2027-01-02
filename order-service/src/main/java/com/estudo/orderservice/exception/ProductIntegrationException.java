@@ -5,6 +5,8 @@ public class ProductIntegrationException extends RuntimeException {
     public enum Reason {
         PRODUCT_NOT_FOUND,
         SERVICE_UNAVAILABLE,
+        TIMEOUT,
+        CIRCUIT_OPEN,
         INVALID_RESPONSE,
         REQUEST_FAILED
     }
